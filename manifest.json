@@ -1,0 +1,16 @@
+
+{
+  "name": "Mis Objetivos",
+  "short_name": "Objetivos",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f8",
+  "theme_color": "#5865f2",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
