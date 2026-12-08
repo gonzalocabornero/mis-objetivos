@@ -1,0 +1,332 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#5865f2">
+<title>Mis objetivos</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 24px 16px;
+  font-family: Arial, sans-serif;
+  background: #f4f5f8;
+  color: #20232b;
+}
+
+.container {
+  max-width: 600px;
+  margin: auto;
+}
+
+h1 { margin-bottom: 5px; }
+
+.subtitle {
+  color: #777;
+  margin-bottom: 25px;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 15px;
+  font-size: 15px;
+}
+
+.add {
+  width: 100%;
+  background: #5865f2;
+  color: white;
+  font-weight: bold;
+  padding: 15px;
+  margin-bottom: 22px;
+}
+
+.card, .form {
+  background: white;
+  padding: 17px;
+  border-radius: 15px;
+  margin-bottom: 15px;
+  box-shadow: 0 2px 8px #0000000c;
+}
+
+.form { display: none; }
+
+label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.save {
+  background: #5865f2;
+  color: white;
+  margin-top: 15px;
+}
+
+.cancel {
+  background: #eee;
+  margin-top: 15px;
+}
+
+.progress {
+  height: 13px;
+  background: #e8e8ed;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 14px 0;
+}
+
+.bar {
+  height: 100%;
+  width: 0%;
+  background: #5865f2;
+  border-radius: 20px;
+  transition: width .3s;
+}
+
+.info {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  gap: 10px;
+}
+
+.actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 13px;
+}
+
+.actions input { flex: 1; min-width: 0; }
+
+.small {
+  background: #eee;
+  padding: 9px 13px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+}
+
+.top button {
+  background: #eee;
+  padding: 7px 10px;
+}
+
+.empty {
+  color: #888;
+  text-align: center;
+  padding: 30px 10px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <h1>Mis objetivos</h1>
+  <div class="subtitle">Cada pequeño avance cuenta.</div>
+
+  <button class="add" onclick="openForm()">
+    ＋ Nuevo objetivo
+  </button>
+
+  <div class="form" id="form">
+    <h3 id="formTitle">Crear objetivo</h3>
+
+    <label>Título</label>
+    <input id="title" placeholder="Ej. Ahorrar dinero">
+
+    <label>Meta final</label>
+    <input id="target" type="number" min="0.01" step="any" placeholder="100">
+
+    <label>Unidad</label>
+    <input id="unit" placeholder="€, días, unidades...">
+
+    <label>Cantidad actual</label>
+    <input id="current" type="number" min="0" step="any" placeholder="0">
+
+    <button class="save" onclick="saveGoal()">Guardar</button>
+    <button class="cancel" onclick="closeForm()">Cancelar</button>
+    <p id="error" style="color:red"></p>
+  </div>
+
+  <div id="goals"></div>
+
+</div>
+
+<script>
+let goals = [];
+let editing = null;
+
+try {
+  goals = JSON.parse(localStorage.getItem("myGoals") || "[]");
+  if (!Array.isArray(goals)) goals = [];
+} catch {
+  goals = [];
+}
+
+function persist() {
+  localStorage.setItem("myGoals", JSON.stringify(goals));
+}
+
+function format(n) {
+  return Number(n).toLocaleString("es-ES", {
+    maximumFractionDigits: 2
+  });
+}
+
+function openForm(index = null) {
+  editing = index;
+  document.getElementById("form").style.display = "block";
+
+  const g = index === null
+    ? {title:"", target:"", unit:"", current:0}
+    : goals[index];
+
+  document.getElementById("formTitle").textContent =
+    index === null ? "Crear objetivo" : "Editar objetivo";
+
+  document.getElementById("title").value = g.title;
+  document.getElementById("target").value = g.target;
+  document.getElementById("unit").value = g.unit;
+  document.getElementById("current").value = g.current;
+  document.getElementById("error").textContent = "";
+}
+
+function closeForm() {
+  document.getElementById("form").style.display = "none";
+  editing = null;
+}
+
+function saveGoal() {
+  const title = document.getElementById("title").value.trim();
+  const target = Number(document.getElementById("target").value);
+  const unit = document.getElementById("unit").value.trim();
+  const current = Number(document.getElementById("current").value || 0);
+
+  if (!title || !Number.isFinite(target) || target <= 0 ||
+      !Number.isFinite(current) || current < 0) {
+    document.getElementById("error").textContent =
+      "Introduce un título y cantidades válidas.";
+    return;
+  }
+
+  const goal = {title, target, unit, current};
+
+  if (editing === null) {
+    goals.push(goal);
+  } else {
+    goals[editing] = goal;
+  }
+
+  persist();
+  closeForm();
+  render();
+}
+
+function updateAmount(index, value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return;
+  goals[index].current = n;
+  persist();
+  render();
+}
+
+function render() {
+  const container = document.getElementById("goals");
+
+  if (!goals.length) {
+    container.innerHTML =
+      '<div class="empty">Todavía no tienes objetivos.<br>¡Crea el primero!</div>';
+    return;
+  }
+
+  container.innerHTML = goals.map((g, i) => {
+    const percent = Math.min(100, g.current / g.target * 100);
+
+    return `
+      <div class="card">
+        <div class="top">
+          <strong>${escapeHTML(g.title)}</strong>
+          <div>
+            <button onclick="openForm(${i})">✎</button>
+            <button onclick="deleteGoal(${i})">×</button>
+          </div>
+        </div>
+
+        <div style="font-size:13px;color:#777;margin-top:5px">
+          ${Math.round(percent)}% completado
+          ${percent >= 100 ? " · ¡Completado!" : ""}
+        </div>
+
+        <div class="progress">
+          <div class="bar" style="width:${percent}%"></div>
+        </div>
+
+        <div class="info">
+          <strong>${format(g.current)} ${escapeHTML(g.unit)}</strong>
+          <span>Meta: ${format(g.target)} ${escapeHTML(g.unit)}</span>
+        </div>
+
+        <div class="actions">
+          <input type="number" min="0" step="any"
+            value="${g.current}"
+            onchange="updateAmount(${i}, this.value)">
+          <button class="small" onclick="changeAmount(${i}, -1)">−</button>
+          <button class="small" onclick="changeAmount(${i}, 1)">+</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function changeAmount(index, amount) {
+  goals[index].current = Math.max(0, goals[index].current + amount);
+  persist();
+  render();
+}
+
+function deleteGoal(index) {
+  if (confirm("¿Quieres eliminar este objetivo?")) {
+    goals.splice(index, 1);
+    persist();
+    render();
+  }
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+render();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js");
+}
+</script>
+
+</body>
+</html>
